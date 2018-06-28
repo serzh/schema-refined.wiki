@@ -1,44 +1,55 @@
-TODO:
-Handle generics in list refinements
+TODO: Handle generics in list refinements
+
+TODO: How to spec `fn` as the argument (e.g. filter, map)
 
 So you want to spec a function. This is easy, just specify Input and Output schema and you're done:
 
 ```clojure
-(def IncSchema (r/Fn s/Num s/Num))
+(defn filter-by-status [profiles status]
+ (filter #(= status (:status %)) profiles))
 
-(s/check IncSchema (r/invoke inc 1)) ;; => nil
+(def StatusEnum (s/enum "active" "inactive"))
 
-(s/check IncSchema (r/invoke inc "2")) ;; => error
+(def FilterByStatusSchema (r/Fn [Profile] StatusEnum -> [Profile]))
 
-(s/check IncSchema (r/invoke str 1)) ;; => error
+(s/check FilterByStatusSchema (r/invoke filter-by-status [active not-active] "active")) ;; => nil
+
+(s/check FilterByStatusSchema (r/invoke filter-by-status [active not-active] "paused")) ;; => error
 ```
 
-But what if you want to specify the behaviour of the function? Let's say, you want to specify that inc function should always add 1 to it's argument. Or you want to specify that return of conj should always be longer than argument by one, and the last item of return must equal to the second item.
+That's good, but if you look more careful at the type definition for `filter-by-status` you'll see that it is not so much specific about behaviour of the function. For example, this functions also pass the schema check:
 
 ```clojure
-(def ConjSchema (r/Fn (r/ListOf s/Any) s/Any (r/NotEmptyListOf s/Any)))
+(defn filter-by-status [profiles status] profiles)
 
-(defn conj2 [xs x]
-  (conj xs (last xs)))
-
-(s/check ConjSchema (r/invoke conj2 [1 2] 3))
+(defn filter-by-status [profiles status] (concat profiles profiles))
 ```
 
-If you have specified and `input` and `output` schemas it turns out that this invariant are just restriction on the `output` schema given the input values. Let's look at it with `conj`. `conj` invariant will look like this:
+So you need a way to specify a behaviour of a function:
+* The output of a function is always a subset of input `profiles`
+* All `profiles` in output has status equals to the status at the input 
+
+It is clear that this behaviours are in fact a functions from the input values to the output schema:
 
 ```clojure
-(def conj-inv (fn [{:keys [xs x] :as inputs}]
-                (r/refine Output
-                          (s/And (r/BoundedListOf s/Any (inc (count xs)))
-                                 (r/Last (s/eq x)))))
-```
-We see that refined Output is a subset of original Output. If we could visualize it, we'll see that the original schema without invariant is just a sum over outputs from all branches in the function. And invariant is just a way to select subset or 1 branch from that list. And this is waht refinement means!
+;; The output of a function is always a subset of input `profiles`
+(defn is-a-subset [{:keys [profiles status]} o]
+ (r/refine o #(set/subset? % (set profiles))))
 
-```clojure
-(def ConjSchema2 (s/Fn (r/ListOf s/Any) s/Any (r/NotEmptyListOf s/Any) :invariant conj-inv))
-
-;; TODO: examples
+;; All profiles in output has status equals to the status at the input 
+(defn should-have-a-specific-status [{:keys [profiles status]} o]
+ (r/refine o (r/ForAll #(= (:status %) status))))
 ```
+
+As you can see this behaviours is defined as `refinements` for the output schema. It turns out that every behaviour can be defined through `refinement` process. The resulting schema from behaviour will *always* be a subset of the original `output` schema.
+
+To illustrate this you can imagine a function as a path from input to different outputs, like a tree. So when you define your output, you define it as a "sum" type over all pathes your code can get. But when you define schema for your behaviour your are just narrowing this sum type to some subset of return values or event just one return value.
+
+TODO: Add illustration here
+
+Here how you can do it with `schema-refined`:
+
+TODO: add examples
 
 ## Composition
 Say, you have defined some invariant but how can you reuse them or compose them. Invariants are just a function and you can compose them same:
