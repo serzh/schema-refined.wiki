@@ -41,7 +41,7 @@ It is clear that this behaviours are in fact a functions from the input values t
 
 As you can see this behaviours is defined as `refinements` for the output schema. It turns out that every behaviour can be defined through `refinement` process. The resulting schema from behaviour will *always* be a subset of the original `output` schema.
 
-To illustrate this you can imagine a function as a path from input to different outputs, like a tree. So when you define your output, you define it as a "sum" type over all pathes your code can get. But when you define schema for your behaviour your are just narrowing this sum type to some subset of return values or event just one return value.
+To illustrate this you can imagine a function as a path from inputs to different outputs. So when you define your output, you define it as a "sum" type over all inputs that you expect to have. But when you define schema for your behavior your are just narrowing this sum type to some subset of return values or event just one return value.
 
 TODO: Add illustration here
 
