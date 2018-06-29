@@ -1,5 +1,3 @@
-TODO: Handle generics in list refinements
-
 TODO: How to spec `fn` as the argument (e.g. filter, map)
 
 So you want to spec a function. This is easy, just specify Input and Output schema and you're done:
@@ -57,12 +55,12 @@ Say, you have defined some invariant but how can you reuse them or compose them.
 ```clojure
 (def WithType (fn [{:keys [messages type]} o]
                (r/refine o
-                         (r/ForAll message in messages: message.type == type))))
+                         (r/ForAll #(= type (:type %)))))
 
 
 (def WithAuthor (fn [{:keys [messages author]} o]
                  (r/refine o
-                           (r/ForAll message in messages: message.author == author))))
+                           (r/ForAll #(= author (:author %))))))
 
 (def WithAuthorAndType (fn [{:keys [messages author] :as args} o]
                         (->> o
